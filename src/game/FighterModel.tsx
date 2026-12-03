@@ -46,7 +46,7 @@ function Head({ f }: { f: Fighter }) {
       {L.ears === "pointed" && [-1, 1].map((s) => <mesh key={s} position={[s * 0.22, 0.05, 0]} rotation-z={-s * 0.4}><coneGeometry args={[0.04, 0.16, 6]} /><M c={f.skin} /></mesh>)}
       {L.ears === "mouse" && [-1, 1].map((s) => <group key={s} position={[s * 0.14, 0.32, 0]} rotation-z={-s * 0.35}><mesh><coneGeometry args={[0.07, 0.45, 8]} /><M c={f.skin} /></mesh><mesh position={[0, 0.16, 0]}><coneGeometry args={[0.035, 0.13, 8]} /><M c="#111" /></mesh></group>)}
       {L.cheeks && [-1, 1].map((s) => <mesh key={s} position={[s * 0.15, -0.06, 0.14]}><sphereGeometry args={[0.05]} /><M c={L.cheeks!} /></mesh>)}
-      {L.beard && <mesh position={[0, -0.25, 0.1]}><coneGeometry args={[0.16, f.id === "lotr" ? 0.55 : 0.25, 10]} rotation={[Math.PI, 0, 0]} /><M c={L.beard} r={1} /></mesh>}
+      {L.beard && <mesh position={[0, -0.25, 0.1]} rotation-x={Math.PI}><coneGeometry args={[0.16, f.id === "lotr" ? 0.55 : 0.25, 10]} /><M c={L.beard} r={1} /></mesh>}
       {L.mustache && <mesh position={[0, -0.07, 0.2]}><boxGeometry args={[0.2, 0.05, 0.05]} /><M c={L.mustache} /></mesh>}
       {L.glasses && [-0.08, 0.08].map((x) => <mesh key={x} position={[x, 0.03, 0.215]}><torusGeometry args={[0.05, 0.01, 6, 16]} /><M c="#111" /></mesh>)}
       {L.horns && [-1, 1].map((s) => <mesh key={s} position={[s * 0.13, 0.16, 0.08]}><cylinderGeometry args={[0.05, 0.06, 0.06]} /><M c="#c9b8a0" /></mesh>)}
