@@ -31,4 +31,4 @@ use the editor.
 
 ## Game
 - Fight rules live in src/game/sim.ts (pure TS, no React/three); the scene only draws its state. Why: physics must stay testable without rendering.
-- Fighters/arenas are original designs "inspired by" franchises, never copied names/models. Why: copyright.
+- Fighters use real character names (personal, non-commercial fan project per user); one franchise per fighter/arena; models are procedural, no ripped assets. Why: user request.
