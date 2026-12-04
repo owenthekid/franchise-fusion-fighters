@@ -70,9 +70,26 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-game-bg: var(--game-bg);
+  --color-game-panel: var(--game-panel);
+  --color-game-text: var(--game-text);
+  --color-game-muted: var(--game-muted);
+  --color-game-gold: var(--game-gold);
+  --color-game-gold-ink: var(--game-gold-ink);
+  --color-game-line: var(--game-line);
+  --color-game-meter: var(--game-meter);
+  --font-display: "Arial Black", "Trebuchet MS", sans-serif;
 }
 
 :root {
+  --game-bg: oklch(0.16 0.025 25);
+  --game-panel: oklch(0.23 0.035 25);
+  --game-text: oklch(0.97 0.01 80);
+  --game-muted: oklch(0.74 0.025 70);
+  --game-gold: oklch(0.85 0.17 88);
+  --game-gold-ink: oklch(0.21 0.04 65);
+  --game-line: oklch(0.95 0.02 80 / 18%);
+  --game-meter: oklch(0.72 0.15 230);
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);

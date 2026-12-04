@@ -32,3 +32,4 @@ use the editor.
 ## Game
 - Fight rules live in src/game/sim.ts (pure TS, no React/three); the scene only draws its state. Why: physics must stay testable without rendering.
 - Fighters use real character names (personal, non-commercial fan project per user); one franchise per fighter/arena; models are procedural, no ripped assets. Why: user request.
+- Dev-only `window.__game` exposes `state`, `sim(seconds)`, and `winRound(winner)` during fights; `[data-scene-ready]` marks both menu and fight canvas readiness. Why: deterministic browser verification under software rendering.
