@@ -5,6 +5,8 @@ class FightAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private keepAlive: AudioBufferSourceNode | null = null;
+  private wakeTimer: number | null = null;
   private muted = false;
 
   unlock() {
@@ -23,7 +25,36 @@ class FightAudio {
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    this.resume();
+    this.startKeepAlive();
+    this.watchSuspension();
+  }
+
+  // iOS/WebKit parks the context the moment a match goes quiet, so every trigger has to wake it first.
+  private resume() {
+    if (this.ctx && this.ctx.state !== "running") void this.ctx.resume();
+  }
+
+  // An inaudible looping source keeps the page's audio graph "active" so the OS never sleeps it.
+  private startKeepAlive() {
+    if (!this.ctx || !this.master || !this.noise || this.keepAlive) return;
+    const source = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    source.buffer = this.noise;
+    source.loop = true;
+    gain.gain.value = 0.0004;
+    source.connect(gain).connect(this.master);
+    source.start();
+    this.keepAlive = source;
+  }
+
+  private watchSuspension() {
+    if (typeof window === "undefined" || this.wakeTimer !== null) return;
+    const wake = () => this.resume();
+    this.wakeTimer = window.setInterval(wake, 1000);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
   }
 
   setMuted(value: boolean) {
@@ -65,10 +96,12 @@ class FightAudio {
 
   play(event: FightEvent) {
     if (!this.ctx || this.muted) return;
+    if (this.ctx.state !== "running") { this.resume(); return; }
     if (event.type === "hit") { this.thud(0.12, 0.65); this.tone(110, 35, 0.13, 0.5); }
     if (event.type === "block") { this.thud(0.05, 0.18); this.tone(900, 450, 0.07, 0.12, "square"); }
     if (event.type === "swing") this.tone(420, 90, 0.1, 0.08, "sawtooth");
     if (event.type === "special") { this.tone(120, 720, 0.32, 0.24, "sawtooth"); this.tone(240, 960, 0.25, 0.12); }
+    if (event.type === "parry") { this.tone(1400, 300, 0.18, 0.3, "square"); this.thud(0.08, 0.4); }
     if (event.type === "wall") { this.thud(0.22, 0.8); this.tone(85, 24, 0.25, 0.65); }
     if (event.type === "ko") this.tone(180, 32, 0.65, 0.4, "sawtooth");
     if (event.type === "round") this.tone(330, 660, 0.25, 0.16, "triangle");

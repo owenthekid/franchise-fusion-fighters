@@ -4,12 +4,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { ARENAS, FIGHTERS, type Arena, type Fighter, type ParticleKind } from "./roster";
 import { FighterModel } from "./FighterModel";
-import { cpu, emptyInput, MAX_HP, newMatch, step, WINS_NEEDED, type FightEvent, type FighterState, type Input, type Match } from "./sim";
+import {
+  blankFighter, BUTTON_LABEL, cpu, emptyInput, kitFor, MAX_HP, MOTION_LABEL, newMatch, step, WINS_NEEDED,
+  type FightEvent, type Input, type KitKey, type Match, type Motion,
+} from "./sim";
 import { fightAudio } from "./audio";
 
-const KEYS: Record<string, keyof Input> = { a: "left", arrowleft: "left", d: "right", arrowright: "right", w: "up", arrowup: "up", " ": "up", j: "punch", k: "kick", l: "special", s: "block", arrowdown: "block" };
+const KEYS: Record<string, keyof Input> = {
+  a: "left", arrowleft: "left", d: "right", arrowright: "right",
+  w: "up", arrowup: "up", " ": "up",
+  s: "down", arrowdown: "down",
+  j: "punch", k: "kick", u: "grab", l: "block",
+};
+
 type Ref<T> = { current: T };
 type FightSetup = { p1: Fighter; p2: Fighter; arena: Arena };
+
+const safeBottom = { paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.9rem)" };
+const safeTop = { paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" };
 
 function useCheckerTexture(a: string, b: string) {
   return useMemo(() => {
@@ -128,12 +140,13 @@ function HitSparks({ match }: { match: Ref<Match> }) {
   useFrame((_, delta) => {
     if (!mesh.current) return;
     for (const event of match.current.events) {
-      if (!["hit", "block", "wall"].includes(event.type)) continue;
-      const amount = event.type === "wall" ? 16 : event.type === "hit" ? 10 : 5;
+      if (!["hit", "block", "wall", "parry"].includes(event.type)) continue;
+      const amount = event.type === "wall" ? 16 : event.type === "hit" ? 10 : 6;
       for (let i = 0; i < amount; i += 1) {
         if (sparks.current.length >= 64) sparks.current.shift();
         const angle = (i / amount) * Math.PI * 2;
-        sparks.current.push({ x: event.x, y: event.y, vx: Math.cos(angle) * (2 + (i % 3)), vy: Math.sin(angle) * (2 + (i % 4)), life: 0.35, color: new THREE.Color(event.type === "block" ? "#8fd9ff" : event.type === "wall" ? "#ff9b50" : "#ffe27a") });
+        const color = event.type === "block" ? "#8fd9ff" : event.type === "wall" ? "#ff9b50" : event.type === "parry" ? "#c9f0ff" : "#ffe27a";
+        sparks.current.push({ x: event.x, y: event.y, vx: Math.cos(angle) * (2 + (i % 3)), vy: Math.sin(angle) * (2 + (i % 4)), life: 0.35, color: new THREE.Color(color) });
       }
     }
     sparks.current.forEach((s) => { s.life -= delta; s.x += s.vx * delta; s.y += s.vy * delta; s.vy -= 8 * delta; });
@@ -151,29 +164,31 @@ function HitSparks({ match }: { match: Ref<Match> }) {
   return <instancedMesh ref={mesh} args={[undefined, undefined, 64]} frustumCulled={false}><octahedronGeometry args={[1, 0]} /><meshBasicMaterial color="#ffffff" /></instancedMesh>;
 }
 
-function Stepper({ match, input, onTick }: { match: Ref<Match>; input: Ref<Input>; onTick: () => void }) {
+function Stepper({ match, input, paused, onTick }: { match: Ref<Match>; input: Ref<Input>; paused: Ref<boolean>; onTick: () => void }) {
   const acc = useRef(0);
   const camX = useRef(0);
   const shake = useRef(0);
   useFrame(({ camera }, delta) => {
-    const dt = Math.min(delta, 0.05);
     const m = match.current;
-    step(m, [input.current, cpu(m, 1, Math.random)], dt);
-    for (const event of m.events) {
-      fightAudio.play(event);
-      if (event.type === "hit") shake.current = Math.max(shake.current, 0.12);
-      if (event.type === "wall" || event.type === "ko") shake.current = Math.max(shake.current, 0.28);
+    if (!paused.current) {
+      const dt = Math.min(delta, 0.05);
+      step(m, [input.current, cpu(m, 1, Math.random)], dt);
+      for (const event of m.events) {
+        fightAudio.play(event);
+        if (event.type === "hit") shake.current = Math.max(shake.current, 0.12);
+        if (event.type === "wall" || event.type === "ko") shake.current = Math.max(shake.current, 0.28);
+      }
+      shake.current *= Math.exp(-12 * dt);
+      const mid = (m.f[0].x + m.f[1].x) / 2;
+      const spread = Math.abs(m.f[0].x - m.f[1].x);
+      camX.current += (mid - camX.current) * Math.min(1, dt * 4);
+      camera.position.x = camX.current + (Math.random() - 0.5) * shake.current;
+      camera.position.y = 2.6 + (Math.random() - 0.5) * shake.current;
+      camera.position.z += (8 + spread * 0.4 - camera.position.z) * Math.min(1, dt * 3);
+      camera.lookAt(camX.current, 1.4, 0);
+      acc.current += dt;
+      if (acc.current > 0.1) { acc.current = 0; onTick(); }
     }
-    shake.current *= Math.exp(-12 * dt);
-    const mid = (m.f[0].x + m.f[1].x) / 2;
-    const spread = Math.abs(m.f[0].x - m.f[1].x);
-    camX.current += (mid - camX.current) * Math.min(1, dt * 4);
-    camera.position.x = camX.current + (Math.random() - 0.5) * shake.current;
-    camera.position.y = 2.6 + (Math.random() - 0.5) * shake.current;
-    camera.position.z += (8 + spread * 0.4 - camera.position.z) * Math.min(1, dt * 3);
-    camera.lookAt(camX.current, 1.4, 0);
-    acc.current += dt;
-    if (acc.current > 0.1) { acc.current = 0; onTick(); }
   });
   return null;
 }
@@ -187,7 +202,31 @@ function Bar({ hp, meter, name, wins, flip }: { hp: number; meter: number; name:
     <div className="truncate font-display text-[10px] uppercase tracking-wider text-game-text sm:text-xs">{name}</div>
     <div className={`flex h-4 border-2 border-game-text/70 bg-game-bg/80 ${flip ? "justify-end" : ""}`}><div className="h-full bg-game-gold transition-all" style={{ width: `${(hp / MAX_HP) * 100}%` }} /></div>
     <div className={`mt-1 flex h-1.5 w-2/3 bg-game-bg/70 ${flip ? "ml-auto justify-end" : ""}`}><div className="h-full bg-game-meter" style={{ width: `${meter}%` }} /></div>
-    <WinPips wins={wins} flip={flip} />
+    <WinPips wins={wins} flip={flip ?? false} />
+  </div>;
+}
+
+function MoveList({ fighter }: { fighter: Fighter }) {
+  const kit = kitFor(fighter);
+  const rows = (Object.keys(kit) as KitKey[]).flatMap((key) => {
+    const move = kit[key];
+    if (!move) return [];
+    const [motion, button] = key.split("_") as [Motion, "punch" | "kick"];
+    return [{ command: `${MOTION_LABEL[motion]} + ${BUTTON_LABEL[button]}`, name: move.name, cost: move.cost ?? 0 }];
+  });
+  return <div className="mt-3 space-y-1 text-left text-xs">
+    {rows.map((row) => <div key={row.command} className="flex items-baseline justify-between gap-3 border-b border-game-line/60 pb-1">
+      <span className="font-display tracking-wider text-game-gold">{row.command}</span>
+      <span className="text-game-text">{row.name}{row.cost ? <span className="text-game-muted"> · {row.cost} meter</span> : null}</span>
+    </div>)}
+    <div className="flex items-baseline justify-between gap-3 border-b border-game-line/60 pb-1">
+      <span className="font-display tracking-wider text-game-gold">TH</span>
+      <span className="text-game-text">{fighter.specialStyle === "push" ? fighter.special : "Throw"} · breaks guard</span>
+    </div>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="font-display tracking-wider text-game-gold">↓</span>
+      <span className="text-game-text">Crouch · slips under high strikes</span>
+    </div>
   </div>;
 }
 
@@ -200,11 +239,23 @@ declare global {
 function Fight({ p1, p2, arena, onExit }: { p1: Fighter; p2: Fighter; arena: Arena; onExit: () => void }) {
   const match = useRef(newMatch(p1, p2));
   const input = useRef<Input>(emptyInput());
+  const pausedRef = useRef(false);
   const [, setTick] = useState(0);
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [panel, setPanel] = useState<"menu" | "moves" | "settings">("menu");
+  const [touch, setTouch] = useState(false);
+
+  const setPausedBoth = (value: boolean) => { pausedRef.current = value; setPaused(value); setPanel("menu"); };
+
   useEffect(() => {
-    const set = (e: KeyboardEvent, v: boolean) => { const k = KEYS[e.key.toLowerCase()]; if (k) { fightAudio.unlock(); input.current[k] = v; e.preventDefault(); } };
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+    const set = (e: KeyboardEvent, v: boolean) => {
+      if (e.key === "Escape") { if (v) setPausedBoth(!pausedRef.current); return; }
+      const k = KEYS[e.key.toLowerCase()];
+      if (k) { fightAudio.unlock(); input.current[k] = v; e.preventDefault(); }
+    };
     const d = (e: KeyboardEvent) => set(e, true);
     const u = (e: KeyboardEvent) => set(e, false);
     const unlock = () => fightAudio.unlock();
@@ -213,6 +264,7 @@ function Fight({ p1, p2, arena, onExit }: { p1: Fighter; p2: Fighter; arena: Are
     window.addEventListener("pointerdown", unlock);
     return () => { window.removeEventListener("keydown", d); window.removeEventListener("keyup", u); window.removeEventListener("pointerdown", unlock); };
   }, []);
+
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     window.__game = {
@@ -222,9 +274,19 @@ function Fight({ p1, p2, arena, onExit }: { p1: Fighter; p2: Fighter; arena: Are
     };
     return () => { delete window.__game; };
   }, []);
+
   const m = match.current;
-  const btn = (k: keyof Input, label: string) => <button aria-label={k} className="h-14 w-14 touch-none select-none rounded-full border border-game-line bg-game-panel/75 font-display text-game-text backdrop-blur-sm active:bg-game-gold active:text-game-gold-ink" onPointerDown={(e) => { e.preventDefault(); fightAudio.unlock(); input.current[k] = true; }} onPointerUp={() => { input.current[k] = false; }} onPointerLeave={() => { input.current[k] = false; }} onPointerCancel={() => { input.current[k] = false; }}>{label}</button>;
+  const hold = (k: keyof Input) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); fightAudio.unlock(); input.current[k] = true; },
+    onPointerUp: () => { input.current[k] = false; },
+    onPointerLeave: () => { input.current[k] = false; },
+    onPointerCancel: () => { input.current[k] = false; },
+  });
+  const pad = (label: string, key: keyof Input, glyph: string, extra = "") => (
+    <button aria-label={label} {...hold(key)} className={`h-16 w-16 touch-none select-none rounded-full border border-game-line bg-game-panel/70 font-display text-lg text-game-text backdrop-blur-sm active:bg-game-gold active:text-game-gold-ink ${extra}`}>{glyph}</button>
+  );
   const winner = m.matchWinner === null ? null : m.matchWinner === 0 ? p1 : p2;
+
   return <div className="fixed inset-0 bg-game-bg" data-scene-ready={ready ? "" : undefined}>
     <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 2.6, 9], fov: 45 }} onCreated={() => setReady(true)}>
       <ArenaScene arena={arena} />
@@ -232,23 +294,61 @@ function Fight({ p1, p2, arena, onExit }: { p1: Fighter; p2: Fighter; arena: Are
       <FighterModel f={p2} stateRef={() => match.current.f[1]} />
       <Shots match={match} colors={[p1.specialColor, p2.specialColor]} />
       <HitSparks match={match} />
-      <Stepper match={match} input={input} onTick={() => setTick((t) => t + 1)} />
+      <Stepper match={match} input={input} paused={pausedRef} onTick={() => setTick((t) => t + 1)} />
     </Canvas>
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-3 sm:gap-3 sm:p-5">
+
+    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 px-3" style={safeTop}>
       <Bar hp={m.f[0].hp} meter={m.f[0].meter} name={p1.name} wins={m.wins[0]} />
       <div className="w-12 shrink-0 text-center font-display text-2xl text-game-text sm:text-3xl">{Math.ceil(m.time)}</div>
       <Bar hp={m.f[1].hp} meter={m.f[1].meter} name={p2.name} wins={m.wins[1]} flip />
     </div>
     <div className="pointer-events-none absolute left-1/2 top-[4.7rem] -translate-x-1/2 text-center text-[10px] uppercase tracking-widest text-game-muted sm:top-24 sm:text-xs">Round {m.roundNumber} · First to {WINS_NEEDED}<br />{arena.name}</div>
+
+    <div className="absolute right-3 top-16 z-10 flex flex-col items-end gap-2" style={safeTop}>
+      <button aria-label="Pause" className="rounded bg-game-panel/80 px-3 py-2 font-display text-sm text-game-text" onClick={() => { fightAudio.ui(); setPausedBoth(!paused); }}>⏸</button>
+      <button aria-label={muted ? "Unmute sound" : "Mute sound"} className="rounded bg-game-panel/80 px-3 py-1 text-xs text-game-text" onClick={() => { const next = !muted; setMuted(next); fightAudio.setMuted(next); if (!next) fightAudio.unlock(); }}>{muted ? "Sound off" : "Sound on"}</button>
+    </div>
+
     {m.round === "roundOver" && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-game-bg/35"><div className="font-display text-4xl text-game-gold sm:text-6xl">{m.winner === null ? "DRAW" : m.winner === 0 ? "ROUND WON" : "K.O."}</div><div className="mt-2 text-sm text-game-text">{m.winner === null ? "No point awarded" : `${(m.winner === 0 ? p1 : p2).name} takes round ${m.roundNumber}`}</div></div>}
     {m.round === "matchOver" && winner && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-game-bg/75 p-6 text-center"><div className="font-display text-5xl text-game-gold sm:text-7xl">{m.matchWinner === 0 ? "YOU WIN" : "K.O."}</div><div className="text-xl font-bold text-game-text">{winner.name} wins the match</div><blockquote className="max-w-md text-lg italic text-game-muted">“{winner.quote}”</blockquote><div className="mt-3 flex gap-3"><button className="rounded bg-game-gold px-5 py-2 font-bold text-game-gold-ink" onClick={() => { fightAudio.ui(); match.current = newMatch(p1, p2); setTick((t) => t + 1); }}>Rematch</button><button className="rounded border border-game-line bg-game-panel px-5 py-2 font-bold text-game-text" onClick={onExit}>Change fighters</button></div></div>}
-    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 sm:hidden"><div className="grid grid-cols-3 gap-2">{btn("left", "◀")}{btn("up", "▲")}{btn("right", "▶")}</div><div className="grid grid-cols-2 gap-2">{btn("punch", "P")}{btn("kick", "K")}{btn("block", "B")}{btn("special", "★")}</div></div>
-    <div className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-xs text-game-muted sm:block">A/D move · W jump · S block · J punch/weapon · K heavy/lunge · L special (50 meter)</div>
-    <div className="absolute right-3 top-24 flex gap-2 sm:top-28"><button aria-label={muted ? "Unmute sound" : "Mute sound"} className="rounded bg-game-panel/75 px-3 py-1 text-xs text-game-text" onClick={() => { const next = !muted; setMuted(next); fightAudio.setMuted(next); if (!next) fightAudio.unlock(); }}>{muted ? "Sound off" : "Sound on"}</button><button className="rounded bg-game-panel/75 px-3 py-1 text-xs text-game-text" onClick={onExit}>Quit</button></div>
+
+    {paused && <div className="absolute inset-0 z-30 flex items-center justify-center bg-game-bg/85 p-5 backdrop-blur-sm">
+      <div className="w-full max-w-sm rounded-xl border border-game-line bg-game-panel p-5">
+        <div className="font-display text-2xl text-game-gold">PAUSED</div>
+        <div className="mt-1 text-xs text-game-muted">{p1.name} vs {p2.name} · {arena.name}</div>
+        {panel === "menu" && <div className="mt-4 grid gap-2">
+          <button className="rounded-lg bg-game-gold px-4 py-3 font-bold text-game-gold-ink" onClick={() => { fightAudio.ui(); setPausedBoth(false); }}>Resume</button>
+          <button className="rounded-lg border border-game-line px-4 py-3 font-bold text-game-text" onClick={() => { fightAudio.ui(); setPanel("moves"); }}>Move List</button>
+          <button className="rounded-lg border border-game-line px-4 py-3 font-bold text-game-text" onClick={() => { fightAudio.ui(); setPanel("settings"); }}>Settings</button>
+          <button className="rounded-lg border border-game-line px-4 py-3 font-bold text-game-text" onClick={() => { fightAudio.ui(); onExit(); }}>Quit Match</button>
+        </div>}
+        {panel === "moves" && <div><MoveList fighter={p1} /><button className="mt-4 w-full rounded-lg border border-game-line px-4 py-2 font-bold text-game-text" onClick={() => setPanel("menu")}>Back</button></div>}
+        {panel === "settings" && <div className="mt-4 grid gap-2">
+          <button className="rounded-lg border border-game-line px-4 py-3 font-bold text-game-text" onClick={() => { const next = !muted; setMuted(next); fightAudio.setMuted(next); if (!next) fightAudio.unlock(); }}>{muted ? "Sound: off" : "Sound: on"}</button>
+          <button className="rounded-lg border border-game-line px-4 py-2 font-bold text-game-text" onClick={() => setPanel("menu")}>Back</button>
+        </div>}
+      </div>
+    </div>}
+
+    {touch && !paused && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between px-4" style={safeBottom}>
+      <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1">
+        <span />{pad("Jump", "up", "▲")}<span />
+        {pad("Move back", "left", "◀")}<span />{pad("Move forward", "right", "▶")}
+        <span />{pad("Crouch", "down", "▼")}<span />
+      </div>
+      <div className="pointer-events-auto grid grid-cols-2 gap-2">
+        {pad("Punch", "punch", "P")}
+        {pad("Kick", "kick", "K")}
+        {pad("Throw", "grab", "TH")}
+        {pad("Block", "block", "BLK")}
+      </div>
+    </div>}
+
+    {!touch && <div className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 rounded-full border border-game-line bg-game-bg/85 px-4 py-1.5 text-xs text-game-muted backdrop-blur-sm sm:block">A/D move · W jump · S crouch · J punch · K kick · U throw · L block · Esc pause</div>}
   </div>;
 }
 
-const PREVIEW: FighterState = { x: 0, y: 0, vx: 0, vy: 0, face: 1, hp: MAX_HP, meter: 0, action: "idle", t: 0, hitDone: false, speed: 1, power: 1, weapon: "saber", specialStyle: "push", launched: false, bounceUsed: false };
+const PREVIEW = blankFighter();
 
 function PreviewCamera({ fighter }: { fighter: Fighter }) {
   const camera = useThree((state) => state.camera);
@@ -312,6 +412,6 @@ export default function Game() {
       <section className="mt-6"><div className="mb-2 flex items-end justify-between"><h2 className="font-display text-sm uppercase tracking-widest text-game-text">{side === "p1" ? "Your fighter" : "CPU opponent"}</h2><span className="text-[10px] text-game-muted">Select a portrait or random</span></div><div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">{FIGHTERS.map((fighter) => <FighterCard key={fighter.id} fighter={fighter} selected={activeId === fighter.id} onSelect={() => selectFighter(fighter.id)} />)}</div></section>
       <section className="mt-7"><h2 className="mb-2 font-display text-sm uppercase tracking-widest text-game-text">Arena</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6"><button aria-pressed={arenaId === null} onClick={() => { fightAudio.unlock(); fightAudio.ui(); setArenaId(null); }} className={`rounded-lg border-2 bg-game-panel p-4 text-left ${arenaId === null ? "border-game-gold" : "border-game-line"}`}><div className="font-display text-lg text-game-text">? RANDOM</div><div className="text-[10px] uppercase text-game-muted">Any world</div></button>{ARENAS.map((arena) => <button key={arena.id} aria-pressed={arenaId === arena.id} onClick={() => { fightAudio.unlock(); fightAudio.ui(); setArenaId(arena.id); }} className={`min-h-20 rounded-lg border-2 p-3 text-left ${arenaId === arena.id ? "border-game-gold" : "border-game-line"}`} style={{ background: `linear-gradient(160deg, ${arena.sky}, ${arena.ground})` }}><div className="text-xs font-bold text-game-text [text-shadow:0_1px_3px_black]">{arena.name}</div><div className="mt-1 text-[9px] uppercase text-game-text/80 [text-shadow:0_1px_3px_black]">{arena.inspiredBy}</div></button>)}</div></section>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-game-line bg-game-bg/95 p-3 backdrop-blur"><div className="mx-auto flex max-w-3xl items-center gap-3"><div className="min-w-0 flex-1 text-[10px] text-game-muted"><span className="block truncate">{p1?.name ?? "Random"} vs {p2?.name ?? "Random"}</span><span className="block truncate">{ARENAS.find((a) => a.id === arenaId)?.name ?? "Random arena"}</span></div><button onClick={start} className="rounded-lg bg-game-gold px-10 py-3 font-display text-xl text-game-gold-ink shadow-lg transition hover:brightness-110">FIGHT!</button></div></div>
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-game-line bg-game-bg/95 p-3 backdrop-blur" style={safeBottom}><div className="mx-auto flex max-w-3xl items-center gap-3"><div className="min-w-0 flex-1 text-[10px] text-game-muted"><span className="block truncate">{p1?.name ?? "Random"} vs {p2?.name ?? "Random"}</span><span className="block truncate">{ARENAS.find((a) => a.id === arenaId)?.name ?? "Random arena"}</span></div><button onClick={start} className="rounded-lg bg-game-gold px-10 py-3 font-display text-xl text-game-gold-ink shadow-lg transition hover:brightness-110">FIGHT!</button></div></div>
   </div>;
 }

@@ -1,16 +1,24 @@
 # Roadmap
 
-## Current build
-- [ ] Add fighting-game height/bulk tiers and keep every fighter fully framed on the select screen
-- [ ] Let players choose themselves, their CPU opponent, and the arena, with random options for all three
-- [ ] Add best-of-three rounds, round-win pips, full-HP resets, and meter carryover
-- [ ] Add hit-stop, camera shake, hit sparks, wall bounce, synthesized sound, and arena particles
-- [ ] Expand to the approved 44 fighters and 22 franchise-specific arenas
-- [ ] Give Obi-Wan an Episode II-inspired model and a visible Force Push shockwave
-- [ ] Verify rules with tests and the complete select-to-fight flow in the browser
+## Phase 1 — core engine (built)
+- [x] Wall-bounce hit-stop test fixed; suite passes 8/8 and the build is type-clean
+- [x] Touch controls on any touchscreen device, in portrait and landscape, lifted clear of the phone's home bar
+- [x] Four-way D-pad with a crouch button; crouch slips under high strikes
+- [x] Jump retuned for hang time, with forward momentum on diagonal jumps and an airborne tuck
+- [x] Audio keep-alive so match sound survives iOS suspending the context
+- [x] Pause menu (⏸ or Esc): Resume, Move List, Settings, Quit Match
+- [x] Command inputs — 18-frame motion buffer, dedicated Throw button, Obi-Wan's full kit
+- [x] Obi-Wan Episode II styling with a glowing, light-casting lightsaber
+
+## Phase 2 — polish the existing roster
+- [ ] Upgrade the 44 fighters and 22 arenas in select-screen order, starting with Jon Snow
+- [ ] Keep the PS2-era fighting-game look: clear silhouette, layered costume, sharp lighting
+
+## Phase 3 — new franchises
+- [ ] Nightwing vs Deathstroke, Kit Fisto vs General Grievous, Levi vs Kenny the Ripper
+- [ ] Anakin (agile) kept separate from Darth Vader (heavy), plus Giant Forest and Mustafar
 
 ## Later
-- [ ] Character-specific basic weapon attacks and animated specials for the rest of the roster
-- [ ] More complex stage hazards and interactivity
+- [ ] Skin unlocks, per-fighter finishers and comeback combos, Finisher Gauntlet, Boss Mode
 - [ ] Combo counters and elaborate round-intro banners (explicitly deferred)
 - [ ] Measure and improve smoothness on the player's device

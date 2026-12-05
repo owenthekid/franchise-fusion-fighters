@@ -20,6 +20,7 @@ function Weapon({ f }: { f: Fighter }) {
           <mesh position={[0, -0.62, 0.17]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.055, 0.055, 0.06, 12]} /><M c="#333333" m={0.8} /></mesh>
           <mesh position={[0, -0.62, 0.72]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.032, 0.032, 1.12, 12]} /><M c="#ffffff" e={f.id === "dooku" ? "#ff3030" : f.specialColor} r={0.2} /></mesh>
           <mesh position={[0, -0.62, 0.72]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.065, 0.065, 1.14, 12]} /><meshBasicMaterial color={f.id === "dooku" ? "#ff3030" : f.specialColor} transparent opacity={0.22} /></mesh>
+          <pointLight position={[0, -0.62, 0.72]} color={f.id === "dooku" ? "#ff3030" : f.specialColor} intensity={1.4} distance={3.2} />
         </group>
       );
     case "sword":
@@ -66,6 +67,8 @@ function Hair({ f }: { f: Fighter }) {
 function Head({ f }: { f: Fighter }) {
   const L = f.look;
   const hc = L.hatColor ?? f.accent;
+  const cheeks = L.cheeks;
+  const mustache = L.mustache;
   return (
     <group position={[0, 1.95, 0]} scale={f.id === "poke" ? [1.18, 1.08, 1.12] : [1, 1, 1]}>
       <mesh castShadow scale={f.id === "jedi" ? [0.92, 1.08, 0.94] : [1, 1, 1]}><sphereGeometry args={[0.22, 24, 20]} /><M c={f.skin} r={0.78} /></mesh>
@@ -82,9 +85,9 @@ function Head({ f }: { f: Fighter }) {
       {L.hat === "domino" && <mesh position={[0, 0.03, 0.19]}><boxGeometry args={[0.3, 0.08, 0.06]} /><M c={hc} /></mesh>}
       {L.ears === "pointed" && [-1, 1].map((s) => <mesh key={s} position={[s * 0.22, 0.05, 0]} rotation-z={-s * 0.4}><coneGeometry args={[0.04, 0.16, 8]} /><M c={f.skin} /></mesh>)}
       {L.ears === "mouse" && [-1, 1].map((s) => <group key={s} position={[s * 0.14, 0.32, 0]} rotation-z={-s * 0.35}><mesh><coneGeometry args={[0.07, 0.45, 10]} /><M c={f.skin} /></mesh><mesh position={[0, 0.16, 0]}><coneGeometry args={[0.035, 0.13, 10]} /><M c="#111111" /></mesh></group>)}
-      {L.cheeks && [-1, 1].map((s) => <mesh key={s} position={[s * 0.15, -0.06, 0.14]} scale={[1, 1, 0.4]}><sphereGeometry args={[0.05, 12, 12]} /><M c={L.cheeks} /></mesh>)}
+      {cheeks && [-1, 1].map((s) => <mesh key={s} position={[s * 0.15, -0.06, 0.14]} scale={[1, 1, 0.4]}><sphereGeometry args={[0.05, 12, 12]} /><M c={cheeks} /></mesh>)}
       {L.beard && <><mesh position={[0, -0.17, 0.12]} scale={f.id === "jedi" ? [0.82, 0.65, 0.55] : [1, 1, 0.7]}><sphereGeometry args={[0.17, 16, 12]} /><M c={L.beard} r={0.95} /></mesh><mesh position={[0, -0.25, 0.1]} rotation-x={Math.PI}><coneGeometry args={[0.15, ["lotr", "saruman"].includes(f.id) ? 0.58 : f.id === "jedi" ? 0.18 : 0.28, 16]} /><M c={L.beard} r={1} /></mesh></>}
-      {L.mustache && [-1, 1].map((s) => <mesh key={s} position={[s * 0.055, -0.065, 0.21]} rotation-z={s * 0.22}><capsuleGeometry args={[0.025, 0.09, 4, 8]} /><M c={L.mustache} /></mesh>)}
+      {mustache && [-1, 1].map((s) => <mesh key={s} position={[s * 0.055, -0.065, 0.21]} rotation-z={s * 0.22}><capsuleGeometry args={[0.025, 0.09, 4, 8]} /><M c={mustache} /></mesh>)}
       {L.glasses && [-0.08, 0.08].map((x) => <mesh key={x} position={[x, 0.03, 0.215]}><torusGeometry args={[0.05, 0.01, 6, 20]} /><M c="#222222" m={0.5} /></mesh>)}
       {L.horns && [-1, 1].map((s) => <mesh key={s} position={[s * 0.14, 0.17, 0.04]} rotation-z={-s * 0.35}><coneGeometry args={[0.055, f.id === "bowser" ? 0.25 : 0.13, 10]} /><M c="#ded0ad" /></mesh>)}
     </group>
@@ -122,16 +125,36 @@ export function FighterModel({ f, stateRef }: { f: Fighter; stateRef: () => Figh
     let lr = 0;
     let ll = 0;
     let lean = f.id === "jedi" ? 0.06 : 0;
+    let squash = 1;
+    let lift = 0;
     const bob = Math.sin(t * 4 + s.x) * 0.025;
     if (s.action === "walk") { lr = Math.sin(t * 10) * 0.6; ll = -lr; ar += ll * 0.35; al += lr * 0.35; }
     if (s.action === "punch") { ar = -Math.PI / 2 * Math.min(1, s.t / 0.1); lean = 0.12; }
     if (s.action === "kick") { lr = -Math.PI / 2 * Math.min(1, s.t / 0.15); ar = -1.2; lean = 0.25; }
     if (s.action === "special") { ar = al = -Math.PI / 2; lean = -0.08; }
-    if (s.action === "block") { ar = al = -2.4; lean = 0.15; }
-    if (s.action === "jump") { lr = -0.8; ll = -0.3; ar = -0.8; }
+    if (s.action === "block") { ar = al = -2.4; lean = 0.15; if (s.low) { squash = 0.8; lift = -0.18; } }
+    if (s.action === "crouch") { squash = 0.66; lift = -0.24; lr = 0.6; ll = 0.6; ar = -0.55; al = -0.75; }
+    if (s.action === "counter") { ar = -2.15; al = -2.35; lean = -0.1; squash = 0.9; lift = -0.08; }
+    if (s.action === "flurry") { const swing = Math.sin(s.t * 34); ar = -1.5 + swing * 0.75; al = -1.1 - swing * 0.4; lean = 0.18; }
+    if (s.action === "slide") { squash = 0.5; lift = -0.32; lr = -1.5; ll = 0.9; lean = 0.5; ar = -0.4; al = 0.7; }
+    if (s.action === "dash") { lean = 0.42; lr = -0.9; ll = 0.6; ar = -1.9; al = 0.4; }
+    if (s.action === "throw") { ar = al = -1.7; lean = 0.2; }
+    if (s.action === "jump") { lr = -1.35; ll = -0.85; ar = -1.55; al = -1.15; lean = -0.1; }
     if (s.action === "hit") lean = 0.4;
-    if (s.action === "ko") { body.current.rotation.x = -Math.min(Math.PI / 2, s.t * 4); body.current.position.y = 0; }
-    else { body.current.rotation.x = -lean; body.current.position.y = bob; }
+    if (s.action === "ko") {
+      body.current.rotation.x = -Math.min(Math.PI / 2, s.t * 4);
+      body.current.position.y = 0;
+      body.current.scale.set(1, 1, 1);
+    } else {
+      body.current.rotation.x = -lean;
+      body.current.position.y = bob + lift;
+      body.current.scale.set(1, squash, 1);
+    }
+    if (s.action === "flip") {
+      body.current.rotation.x = -(0.3 + Math.sin(Math.min(1, s.t / 0.5) * Math.PI) * 1.3);
+      body.current.position.y = 0.5;
+      body.current.scale.set(1, 0.92, 1);
+    }
     body.current.rotation.z = s.action === "walk" ? Math.sin(t * 10) * 0.035 : 0;
     armR.current.rotation.x = ar;
     armL.current.rotation.x = al;

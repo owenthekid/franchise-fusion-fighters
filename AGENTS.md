@@ -33,3 +33,5 @@ use the editor.
 - Fight rules live in src/game/sim.ts (pure TS, no React/three); the scene only draws its state. Why: physics must stay testable without rendering.
 - Fighters use real character names (personal, non-commercial fan project per user); one franchise per fighter/arena; models are procedural, no ripped assets. Why: user request.
 - Dev-only `window.__game` exposes `state`, `sim(seconds)`, and `winRound(winner)` during fights; `[data-scene-ready]` marks both menu and fight canvas readiness. Why: deterministic browser verification under software rendering.
+- Special moves are resolved from a directional input buffer inside sim.ts (`kitFor`, `KITS`, `BUFFER`); roster.ts stays data-only and never carries combat logic. Why: the same move table drives the engine, the CPU, and the in-game Move List.
+- Touch controls appear from pointer capability (`pointer: coarse`), never from screen width, and sit inside `env(safe-area-inset-*)` padding. Why: a rotated phone is wider than the old 640px cutoff and its home bar covered the buttons.
