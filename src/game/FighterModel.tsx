@@ -3,12 +3,14 @@ import { useRef } from "react";
 import * as THREE from "three";
 import type { Fighter } from "./roster";
 import type { FighterState } from "./sim";
+import { JediArm, JediHead, JediLeg, JediSaber, JediTunic } from "./JediAppearance";
 
 const M = ({ c, r = 0.65, e, m = 0 }: { c: string; r?: number; e?: string; m?: number }) => (
   <meshStandardMaterial color={c} roughness={r} metalness={m} {...(e ? { emissive: e, emissiveIntensity: 2 } : {})} />
 );
 
 function Weapon({ f }: { f: Fighter }) {
+  if (f.id === "jedi") return <JediSaber f={f} />;
   switch (f.weapon) {
     case "saber":
       return (
@@ -65,6 +67,7 @@ function Hair({ f }: { f: Fighter }) {
 }
 
 function Head({ f }: { f: Fighter }) {
+  if (f.id === "jedi") return <JediHead f={f} />;
   const L = f.look;
   const hc = L.hatColor ?? f.accent;
   const cheeks = L.cheeks;
@@ -167,16 +170,12 @@ export function FighterModel({ f, stateRef }: { f: Fighter; stateRef: () => Figh
   return (
     <group ref={root}>
       <group ref={body}>
+        {f.id === "jedi" ? <JediTunic f={f} /> : <>
         <mesh position={[0, 1.35, 0]} castShadow scale={roundBody ? [1.1, 1.05, 0.9] : [1, 1, 1]}>
           {roundBody ? <sphereGeometry args={[0.4, 20, 16]} /> : <cylinderGeometry args={[0.34, 0.28, 0.78, 20]} />}
           <M c={f.body} m={["marvel", "apocalypse", "darkseid", "zelgius"].includes(f.id) ? 0.55 : 0} />
         </mesh>
         <mesh position={[0, 0.98, 0]}><cylinderGeometry args={[0.3, 0.28, 0.15, 20]} /><M c={f.accent} /></mesh>
-        {f.id === "jedi" && <>
-          <mesh position={[0, 0.85, 0]}><cylinderGeometry args={[0.29, 0.38, 0.65, 20]} /><M c="#d8c9a8" r={0.95} /></mesh>
-          {[-0.13, 0.13].map((x) => <mesh key={x} position={[x, 1.35, 0.285]} rotation-z={x * 0.3}><boxGeometry args={[0.12, 0.86, 0.035]} /><M c="#b7a17b" r={0.95} /></mesh>)}
-          <mesh position={[0, 1.02, 0]}><cylinderGeometry args={[0.32, 0.32, 0.12, 20]} /><M c="#5a3b22" r={0.8} /></mesh>
-          {[-0.2, -0.1, 0.1, 0.2].map((x) => <mesh key={x} position={[x, 0.98, 0.29]}><cylinderGeometry args={[0.025, 0.025, 0.1, 8]} /><M c="#a7a39a" m={0.8} /></mesh>)}
         </>}
         {L.emblem && <mesh position={[0, 1.45, 0.31]} rotation-z={Math.PI / 4}><boxGeometry args={[0.2, 0.2, 0.025]} /><M c={L.emblem} {...(f.id === "marvel" ? { e: L.emblem } : {})} /></mesh>}
         {L.stripe && <mesh position={[0.15, 1.35, 0.29]}><boxGeometry args={[0.08, 0.7, 0.02]} /><M c={L.stripe} /></mesh>}
@@ -186,18 +185,22 @@ export function FighterModel({ f, stateRef }: { f: Fighter; stateRef: () => Figh
         <Tail f={f} />
         <Head f={f} />
         <group ref={armR} position={[0.39, 1.64, 0]}>
+          {f.id === "jedi" ? <JediArm f={f} /> : <>
           <mesh position={[0, -0.31, 0]} castShadow><capsuleGeometry args={[0.105, 0.42, 6, 12]} /><M c={arm} m={["fma", "marvel", "apocalypse"].includes(f.id) ? 0.8 : 0} r={0.45} /></mesh>
           <mesh position={[0, -0.61, 0]}><sphereGeometry args={[0.115, 12, 12]} /><M c={f.weapon === "gauntlet" ? (L.arm ?? "#888888") : f.skin} m={f.weapon === "gauntlet" ? 0.65 : 0} /></mesh>
+          </>}
           {f.weapon === "gauntlet" && <mesh position={[0, -0.64, 0]}><boxGeometry args={[0.28, 0.28, 0.28]} /><M c={L.arm ?? "#888888"} m={0.65} /></mesh>}
           <Weapon f={f} />
         </group>
         <group ref={armL} position={[-0.39, 1.64, 0]}>
+          {f.id === "jedi" ? <JediArm f={f} /> : <>
           <mesh position={[0, -0.31, 0]} castShadow><capsuleGeometry args={[0.105, 0.42, 6, 12]} /><M c={f.id === "fma" ? f.body : arm} r={0.5} /></mesh>
           <mesh position={[0, -0.61, 0]}><sphereGeometry args={[0.115, 12, 12]} /><M c={f.skin} /></mesh>
+          </>}
           {f.weapon === "tonfas" && <group scale={[-1, 1, 1]}><Weapon f={f} /></group>}
           {f.id === "witcher" && <mesh position={[0, 0.2, -0.25]} rotation-z={0.6}><boxGeometry args={[0.05, 1, 0.02]} /><M c="#cccccc" m={0.9} /></mesh>}
         </group>
-        {([1, -1] as const).map((side, index) => <group key={side} ref={index === 0 ? legR : legL} position={[side * 0.16, 0.94, 0]}><mesh position={[0, -0.4, 0]} castShadow><capsuleGeometry args={[0.12, 0.56, 6, 12]} /><M c={legs} r={0.65} /></mesh><mesh position={[0, -0.79, 0.055]} scale={[1, 0.65, 1.45]}><sphereGeometry args={[0.14, 12, 10]} /><M c={f.id === "jedi" ? "#4b3324" : legs} r={0.75} /></mesh></group>)}
+        {([1, -1] as const).map((side, index) => <group key={side} ref={index === 0 ? legR : legL} position={[side * 0.16, f.id === "jedi" ? 0.835 : 0.94, 0]}>{f.id === "jedi" ? <JediLeg f={f} /> : <><mesh position={[0, -0.4, 0]} castShadow><capsuleGeometry args={[0.12, 0.56, 6, 12]} /><M c={legs} r={0.65} /></mesh><mesh position={[0, -0.79, 0.055]} scale={[1, 0.65, 1.45]}><sphereGeometry args={[0.14, 12, 10]} /><M c={legs} r={0.75} /></mesh></>}</group>)}
       </group>
     </group>
   );

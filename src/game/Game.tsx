@@ -353,8 +353,8 @@ const PREVIEW = blankFighter();
 function PreviewCamera({ fighter }: { fighter: Fighter }) {
   const camera = useThree((state) => state.camera);
   useEffect(() => {
-    camera.position.set(0, 1.28 * fighter.scale, Math.max(3.1, 3.8 * fighter.scale));
-    camera.lookAt(0, 1.04 * fighter.scale, 0);
+    camera.position.set(0, 1.28 * fighter.scale, Math.max(3.1, (fighter.id === "jedi" ? 4.6 : 3.8) * fighter.scale));
+    camera.lookAt(0, (fighter.id === "jedi" ? 1.25 : 1.04) * fighter.scale, 0);
     camera.updateProjectionMatrix();
   }, [camera, fighter]);
   return null;
