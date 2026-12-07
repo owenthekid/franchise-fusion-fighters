@@ -12,7 +12,7 @@
 
 ## Phase 2 — polish the existing roster
 - [x] Save the approved Marvel expansion pool, with War Machine preferred over Iron Patriot
-- [x] Obi-Wan solo graphics benchmark: rounded anatomy, layered dueling tunic, swept auburn hair, beard and detailed saber; existing kit verified on desktop and phone
+- [ ] Replace rejected procedural Obi-Wan with the uploaded textured model and articulated combat joints (Option A)
 - [ ] User review of Obi-Wan’s visual direction before upgrading other fighters (awaiting approval)
 - [ ] Upgrade the 44 fighters and 22 arenas in select-screen order, starting with Jon Snow
 - [ ] Keep the PS2-era fighting-game look: clear silhouette, layered costume, sharp lighting

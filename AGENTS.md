@@ -31,8 +31,9 @@ use the editor.
 
 ## Game
 - Fight rules live in src/game/sim.ts (pure TS, no React/three); the scene only draws its state. Why: physics must stay testable without rendering.
-- Fighters use real character names (personal, non-commercial fan project per user); one franchise per fighter/arena; models are procedural, no ripped assets. Why: user request.
+- Fighters use real character names (personal, non-commercial fan project per user), one franchise per fighter/arena; use procedural art unless the user explicitly supplies a replacement model. Why: preserve franchise identity and the user's chosen visual direction.
 - Dev-only `window.__game` exposes `state`, `sim(seconds)`, and `winRound(winner)` during fights; `[data-scene-ready]` marks both menu and fight canvas readiness. Why: deterministic browser verification under software rendering.
 - Special moves are resolved from a directional input buffer inside sim.ts (`kitFor`, `KITS`, `BUFFER`); roster.ts stays data-only and never carries combat logic. Why: the same move table drives the engine, the CPU, and the in-game Move List.
 - Touch controls appear from pointer capability (`pointer: coarse`), never from screen width, and sit inside `env(safe-area-inset-*)` padding. Why: a rotated phone is wider than the old 640px cutoff and its home bar covered the buttons.
 - Bespoke fighter appearance parts live in dedicated presentation modules and reuse FighterModel's joints and sim state; cache static sculpted geometry at module scope. Why: visual upgrades remain isolated, animation-compatible and avoid rebuilding geometry each frame.
+- User-supplied static Obi-Wan geometry is normalized and smoothly weighted in obiWanRig.ts, cloned per instance, and driven by FighterModel's existing joints; keep original UVs and asset attribution. Why: textured artwork replaces stand-ins without altering combat rules or sharing mutable skeletons.
