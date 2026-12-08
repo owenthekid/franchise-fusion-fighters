@@ -14,7 +14,8 @@
 - [x] Save the approved Marvel expansion pool, with War Machine preferred over Iron Patriot
 - [ ] Replace rejected procedural Obi-Wan with the uploaded textured model and articulated combat joints (Option A)
 - [ ] User review of Obi-Wan’s visual direction before upgrading other fighters (awaiting approval)
-- [ ] Upgrade the 44 fighters and 22 arenas in select-screen order, starting with Jon Snow
+- [x] Jon Snow uses his uploaded, textured model with its own sword animations
+- [ ] Upgrade the remaining fighters and 22 arenas in select-screen order (Jaime next)
 - [ ] Keep the PS2-era fighting-game look: clear silhouette, layered costume, sharp lighting
 
 ## Phase 3 — new franchises

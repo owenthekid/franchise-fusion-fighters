@@ -5,6 +5,7 @@ import type { Fighter } from "./roster";
 import type { FighterState } from "./sim";
 import { JediSaber } from "./JediAppearance";
 import { ObiWanAppearance } from "./ObiWanAppearance";
+import { JonSnowAppearance } from "./JonSnowAppearance";
 import { OBI_WAN_SHOULDER } from "./obiWanRig";
 
 const M = ({ c, r = 0.65, e, m = 0 }: { c: string; r?: number; e?: string; m?: number }) => (
@@ -168,6 +169,14 @@ export function FighterModel({ f, stateRef }: { f: Fighter; stateRef: () => Figh
   });
 
   const roundBody = ["poke", "bowser"].includes(f.id);
+  if (f.id === "watch") return (
+    <group ref={root}>
+      <group ref={body}>
+        <Suspense fallback={null}><JonSnowAppearance stateRef={stateRef} /></Suspense>
+        <group ref={armR} /><group ref={armL} /><group ref={legR} /><group ref={legL} />
+      </group>
+    </group>
+  );
   return (
     <group ref={root}>
       <group ref={body}>
